@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Monkey Physics Playground</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background: #38bdf8;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: grab;
+        }
+        #game-canvas:active {
+            cursor: grabbing;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.35);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #facc15;
+            border: 2px solid #78350f;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+    <!-- Top Interactive HUD Bar -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Left: Title & Score Counters -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <div class="bg-white/95 backdrop-blur-sm px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl shadow-lg border-2 border-amber-400 flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">🐵</span>
+                <span class="font-bold text-amber-950 text-sm sm:text-base hidden lg:inline">Monkey Playground</span>
+            </div>
+
+            <!-- Banana Counter -->
+            <div class="bg-amber-400 text-amber-950 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1 font-bold text-xs sm:text-base">
+                <span>🍌</span>
+                <span id="score-banana">3</span>
+            </div>
+
+            <!-- Cheese Counter -->
+            <div class="bg-yellow-300 text-amber-950 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1 font-bold text-xs sm:text-base">
+                <span>🧀</span>
+                <span id="score-cheese">0</span>
+            </div>
+
+            <!-- Monster Wins Counter -->
+            <div class="bg-purple-200 text-purple-950 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1 font-bold text-xs sm:text-base" title="Monsters Bonked">
+                <span>⭐</span>
+                <span id="score-wins">0</span>
+            </div>
+        </div>
+
+        <!-- Center: Active Temporary Powerups HUD -->
+        <div id="powerup-hud" class="flex flex-wrap items-center justify-center gap-1.5 pointer-events-none"></div>
+
+        <!-- Right: Action Buttons -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button id="btn-throw" type="button" class="bg-amber-500 hover:bg-amber-600 active:scale-95 transition text-white font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1 text-xs sm:text-sm cursor-pointer">
+                <span>🍌</span>
+                <span>Throw Snack</span>
+            </button>
+
+            <button id="btn-monster" type="button" class="bg-purple-600 hover:bg-purple-700 active:scale-95 transition text-white font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
+                <span>👾</span>
+                <span id="text-monster">Spawn Monster</span>
+            </button>
+
+            <button id="btn-horde" type="button" class="bg-slate-600 hover:bg-slate-700 active:scale-95 transition text-white font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer" title="When ON, defeating a monster spawns more waves!">
+                <span>🌊</span>
+                <span id="text-horde">Horde Mode: OFF</span>
+            </button>
+
+            <button id="btn-sound" type="button" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition text-white font-bold px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1 text-xs sm:text-sm cursor-pointer">
+                <span id="icon-sound">🔊</span>
+                <span id="text-sound" class="hidden md:inline">Sound: ON</span>
+            </button>
+
+            <button id="btn-reset" type="button" class="bg-rose-500 hover:bg-rose-600 active:scale-95 transition text-white font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl shadow-lg border-2 border-white flex items-center gap-1 text-xs sm:text-sm cursor-pointer">
+                <span>🔄</span>
+                <span class="hidden sm:inline">Reset</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Fullscreen Physics Canvas -->
+    <canvas id="game-canvas" class="w-full h-full block"></canvas>
+
+    <!-- Bottom Physics Sliders & Battle Hint Bar -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-4 flex flex-col items-center gap-1.5 pointer-events-none">
+        <div class="bg-white/90 backdrop-blur-sm text-slate-800 px-3 py-1 rounded-full shadow text-xs font-semibold border border-amber-300 text-center">
+            💡 Drag the monkey's hands/feet into monsters to BONK them, collect glowing powerups, or press <span class="text-amber-700 font-bold">Space / Throw Snack</span>!
+        </div>
+        <div class="bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 sm:px-6 sm:py-2.5 rounded-2xl shadow-xl border border-white/20 flex flex-wrap items-center justify-center gap-4 sm:gap-8 pointer-events-auto">
+            <div class="flex items-center gap-2.5">
+                <label for="slider-gravity" class="text-xs sm:text-sm font-semibold text-sky-300 whitespace-nowrap">
+                    🌍 Gravity: <span id="label-gravity" class="text-white font-mono">1.0x</span>
+                </label>
+                <input id="slider-gravity" type="range" min="0" max="2" step="0.1" value="1.0" class="w-20 sm:w-28">
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <label for="slider-bounce" class="text-xs sm:text-sm font-semibold text-emerald-300 whitespace-nowrap">
+                    🏀 Bounce: <span id="label-bounce" class="text-white font-mono">0.8x</span>
+                </label>
+                <input id="slider-bounce" type="range" min="0.2" max="1.3" step="0.1" value="0.8" class="w-20 sm:w-28">
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            // ==========================================
+            // 1. DOM REFERENCES & CANVAS SETUP
+            // ==========================================
+            const canvas = document.getElementById('game-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const scoreBananaEl = document.getElementById('score-banana');
+            const scoreCheeseEl = document.getElementById('score-cheese');
+            const scoreWinsEl = document.getElementById('score-wins');
+            const powerupHudEl = document.getElementById('powerup-hud');
+            const btnThrow = document.getElementById('btn-throw');
+            const btnMonster = document.getElementById('btn-monster');
+            const textMonster = document.getElementById('text-monster');
+            const btnHorde = document.getElementById('btn-horde');
+            const textHorde = document.getElementById('text-horde');
+            const btnSound = document.getElementById('btn-sound');
+            const iconSound = document.getElementById('icon-sound');
+            const textSound = document.getElementById('text-sound');
+            const btnReset = document.getElementById('btn-reset');
+            const sliderGravity = document.getElementById('slider-gravity');
+            const labelGravity = document.getElementById('label-gravity');
+            const sliderBounce = document.getElementById('slider-bounce');
+            const labelBounce = document.getElementById('label-bounce');
+
+            // World & Viewport Constants
+            let viewW = Math.max(300, window.innerWidth);
+            let viewH = Math.max(300, window.innerHeight);
+            const WORLD_W = 2800;
+            const WORLD_H = 1600;
+            const GROUND_HEIGHT = 86;
+
+            // Smooth Follow-Camera
+            const camera = {
+                x: Math.max(0, WORLD_W / 2 - viewW / 2),
+                y: Math.max(0, WORLD_H - viewH)
+            };
+
+            function resizeCanvas() {
+                viewW = Math.max(300, window.innerWidth);
+                viewH = Math.max(300, window.innerHeight);
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(viewW * dpr);
+                canvas.height = Math.floor(viewH * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function clampFinite(val, min, max, fallback) {
+                if (!Number.isFinite(val)) return fallback;
+                return Math.max(min, Math.min(max, val));
+            }
+
+            // ==========================================
+            // 2. WEB AUDIO API SOUND SYNTHESIZER
+            // ==========================================
+            let audioCtx = null;
+            let soundEnabled = true;
+
+            function unlockAudio() {
+                if (!soundEnabled) return;
+                try {
+                    if (!audioCtx) {
+                        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                        if (AudioContextClass) {
+                            audioCtx = new AudioContextClass();
+                        }
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                } catch (err) {
+                    // Safely ignore if blocked before user gesture
+                }
+            }
+
+            function playTone(type, startFreq, endFreq, duration, volume = 0.18, delay = 0) {
+                if (!soundEnabled) return;
+                unlockAudio();
+                if (!audioCtx) return;
+                try {
+                    const t = audioCtx.currentTime + delay;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(startFreq, t);
+                    if (endFreq !== startFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+                    }
+                    gain.gain.setValueAtTime(volume, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + duration + 0.02);
+                } catch (e) {}
+            }
+
+            const SFX = {
+                boing() {
+                    playTone('sine', 160, 560, 0.18, 0.22, 0);
+                    playTone('sine', 560, 230, 0.18, 0.14, 0.14);
+                },
+                squeak() {
+                    playTone('sine', 580, 960, 0.09, 0.15, 0);
+                    playTone('sine', 960, 680, 0.09, 0.12, 0.08);
+                },
+                chime() {
+                    playTone('triangle', 660, 990, 0.12, 0.16, 0);
+                    playTone('triangle', 990, 1320, 0.14, 0.14, 0.07);
+                },
+                throwWhoosh() {
+                    playTone('sine', 260, 620, 0.13, 0.15, 0);
+                },
+                cartoonBonk() {
+                    playTone('triangle', 330, 95, 0.16, 0.26, 0);
+                    playTone('sine', 140, 260, 0.12, 0.18, 0.12);
+                },
+                victoryFanfare() {
+                    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                        playTone('triangle', freq, freq * 1.05, 0.22, 0.18, i * 0.07);
+                    });
+                },
+                monsterGrowl(pitchMult = 1.0) {
+                    playTone('sawtooth', 145 * pitchMult, 65 * pitchMult, 0.38, 0.16, 0);
+                },
+                powerupPickup() {
+                    [440, 554.37, 659.25, 880, 1108.73].forEach((freq, i) => {
+                        playTone('sine', freq, freq * 1.08, 0.18, 0.16, i * 0.045);
+                    });
+                },
+                shieldBounce() {
+                    playTone('sine', 280, 760, 0.17, 0.2, 0);
+                },
+                cheeseFanfare() {
+                    [392, 523.25, 659.25, 1046.5].forEach((freq, i) => {
+                        playTone('sine', freq, freq * 1.25, 0.14, 0.16, i * 0.045);
+                    });
+                }
+            };
+
+            // ==========================================
+            // 3. GAME STATE, POINTER, PARTICLES & POPUPS
+            // ==========================================
+            let bananaCount = 3;
+            let cheeseCount = 0;
+            let monsterWins = 0;
+            let gravityScale = 1.0;
+            let bounceScale = 0.8;
+            let hordeMode = false;
+            let waveNumber = 1;
+            const MAX_MONSTERS = 6;
+
+            let platforms = [];
+            let trampolines = [];
+            let bananas = [];
+            let cheeses = [];
+            let projectiles = [];
+            let particles = [];
+            let popups = [];
+            let clouds = [];
+            let monsters = [];
+
+            // Pointer Drag State (Declared cleanly before any use)
+            const pointer = {
+                active: false,
+                grabbedNode: null,
+                screenX: 0,
+                screenY: 0,
+                x: WORLD_W / 2,
+                y: WORLD_H / 2
+            };
+
+            function updatePointerWorldCoords() {
+                pointer.x = clampFinite(pointer.screenX + camera.x, 0, WORLD_W, WORLD_W / 2);
+                pointer.y = clampFinite(pointer.screenY + camera.y, 0, WORLD_H, WORLD_H / 2);
+            }
+
+            // Particle & Floating Text Helpers (Defined cleanly before any call)
+            function spawnParticles(x, y, color, count = 10, shape = 'circle') {
+                if (particles.length > 260) return;
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2 + Math.random() * 6.5;
+                    particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 2.2,
+                        size: shape === 'cheese' ? 6 + Math.random() * 4 : 4 + Math.random() * 4,
+                        color,
+                        shape,
+                        rotation: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 0.25,
+                        life: 1.0
+                    });
+                }
+            }
+
+            function addPopup(x, y, text, color = '#fde047') {
+                if (popups.length > 24) popups.shift();
+                popups.push({
+                    x: clampFinite(x, 80, WORLD_W - 80, WORLD_W / 2),
+                    y: clampFinite(y, 80, WORLD_H - 80, WORLD_H / 2),
+                    vy: -2.2,
+                    text,
+                    color,
+                    scale: 0.4,
+                    life: 1.0
+                });
+            }
+
+            // Temporary Map Powerups & Active Buff Timers
+            let mapPowerups = [];
+            const MAX_MAP_POWERUPS = 5;
+            let powerupSpawnTimer = 240;
+            let autoCannonTimer = 0;
+
+            const POWERUP_TYPES = {
+                megaPunch: {
+                    id: 'megaPunch',
+                    name: 'Mega Punch',
+                    emoji: '🥊',
+                    bg: '#ef4444',
+                    ring: '#facc15',
+                    hudBg: 'bg-red-500',
+                    duration: 12 * 60
+                },
+                rapidCannon: {
+                    id: 'rapidCannon',
+                    name: 'Rapid Snack Cannon',
+                    emoji: '🌟',
+                    bg: '#06b6d4',
+                    ring: '#fef08a',
+                    hudBg: 'bg-cyan-500',
+                    duration: 10 * 60
+                },
+                bubbleShield: {
+                    id: 'bubbleShield',
+                    name: 'Bubble Shield',
+                    emoji: '🫧',
+                    bg: '#3b82f6',
+                    ring: '#5eead4',
+                    hudBg: 'bg-blue-500',
+                    duration: 12 * 60
+                },
+                superBounce: {
+                    id: 'superBounce',
+                    name: 'Super Bounce & Low-G',
+                    emoji: '🪽',
+                    bg: '#84cc16',
+                    ring: '#c084fc',
+                    hudBg: 'bg-lime-500',
+                    duration: 12 * 60
+                }
+            };
+
+            const activeBuffs = {
+                megaPunch: 0,
+                rapidCannon: 0,
+                bubbleShield: 0,
+                superBounce: 0
+            };
+
+            // Three Distinct Monster Tiers (Easy, Medium, Hard)
+            const MONSTER_TIERS = {
+                easy: {
+                    tier: 'easy',
+                    name: 'Mini Cheese Nibbler',
+                    badge: 'EASY',
+                    badgeColor: '#86efac',
+                    radius: 26,
+                    hp: 2,
+                    speedMult: 1.32,
+                    hopInterval: 26,
+                    hopJump: -10.5,
+                    highJump: -15.5,
+                    knockbackMult: 1.35,
+                    cheeseReward: 2,
+                    bodyColor: '#a3e635',
+                    strokeColor: '#3f6212',
+                    footColor: '#365314',
+                    pitch: 1.55
+                },
+                medium: {
+                    tier: 'medium',
+                    name: 'Classic Purple Chomp',
+                    badge: 'MEDIUM',
+                    badgeColor: '#e9d5ff',
+                    radius: 38,
+                    hp: 4,
+                    speedMult: 1.0,
+                    hopInterval: 38,
+                    hopJump: -9.0,
+                    highJump: -14.5,
+                    knockbackMult: 1.0,
+                    cheeseReward: 4,
+                    bodyColor: '#9333ea',
+                    strokeColor: '#581c87',
+                    footColor: '#581c87',
+                    pitch: 1.0
+                },
+                hard: {
+                    tier: 'hard',
+                    name: 'Mega Cheddar Golem',
+                    badge: 'HARD BOSS',
+                    badgeColor: '#fed7aa',
+                    radius: 56,
+                    hp: 8,
+                    speedMult: 0.72,
+                    hopInterval: 54,
+                    hopJump: -11.5,
+                    highJump: -16.0,
+                    knockbackMult: 0.42,
+                    cheeseReward: 8,
+                    bodyColor: '#ea580c',
+                    strokeColor: '#7c2d12',
+                    footColor: '#7c2d12',
+                    pitch: 0.62
+                }
+            };
+
+            // ==========================================
+            // 4. VERLET RAGDOLL MONKEY (UNBREAKABLE)
+            // ==========================================
+            let monkeyNodes = [];
+            let monkeySticks = [];
+            let monkeyRefs = {};
+            let monkeyMood = 'happy'; // 'happy', 'surprised', 'yummy', 'hero'
+            let moodTimer = 0;
+
+            function setMood(mood, frames = 65) {
+                monkeyMood = mood;
+                moodTimer = frames;
+            }
+
+            function createVerletNode(x, y, radius, name) {
+                return { x, y, oldX: x, oldY: y, radius, name };
+            }
+
+            function addStick(nodeA, nodeB, stiffness = 0.9, customLength = null) {
+                const dist = customLength !== null ? customLength : Math.hypot(nodeB.x - nodeA.x, nodeB.y - nodeA.y);
+                monkeySticks.push({ a: nodeA, b: nodeB, length: dist, stiffness });
+            }
+
+            function initMonkey(centerX, centerY) {
+                monkeyNodes = [];
+                monkeySticks = [];
+
+                const head = createVerletNode(centerX, centerY - 56, 28, 'head');
+                const neck = createVerletNode(centerX, centerY - 26, 14, 'neck');
+                const pelvis = createVerletNode(centerX, centerY + 24, 18, 'pelvis');
+
+                const lElbow = createVerletNode(centerX - 34, centerY - 12, 10, 'lElbow');
+                const lHand = createVerletNode(centerX - 66, centerY + 4, 16, 'lHand');
+
+                const rElbow = createVerletNode(centerX + 34, centerY - 12, 10, 'rElbow');
+                const rHand = createVerletNode(centerX + 66, centerY + 4, 16, 'rHand');
+
+                const lKnee = createVerletNode(centerX - 16, centerY + 52, 10, 'lKnee');
+                const lFoot = createVerletNode(centerX - 20, centerY + 80, 15, 'lFoot');
+
+                const rKnee = createVerletNode(centerX + 16, centerY + 52, 10, 'rKnee');
+                const rFoot = createVerletNode(centerX + 20, centerY + 80, 15, 'rFoot');
+
+                const tailMid = createVerletNode(centerX - 28, centerY + 18, 7, 'tailMid');
+                const tailTip = createVerletNode(centerX - 46, centerY + 4, 6, 'tailTip');
+
+                monkeyNodes.push(
+                    head, neck, pelvis,
+                    lElbow, lHand,
+                    rElbow, rHand,
+                    lKnee, lFoot,
+                    rKnee, rFoot,
+                    tailMid, tailTip
+                );
+
+                monkeyRefs = {
+                    head, neck, pelvis,
+                    lElbow, lHand,
+                    rElbow, rHand,
+                    lKnee, lFoot,
+                    rKnee, rFoot,
+                    tailMid, tailTip
+                };
+
+                // Sturdy constraints keep the monkey intact
+                addStick(head, neck, 1.0);
+                addStick(neck, pelvis, 1.0);
+                addStick(head, pelvis, 0.15);
+
+                addStick(neck, lElbow, 0.95);
+                addStick(lElbow, lHand, 0.95);
+                addStick(neck, rElbow, 0.95);
+                addStick(rElbow, rHand, 0.95);
+
+                addStick(pelvis, lKnee, 0.95);
+                addStick(lKnee, lFoot, 0.95);
+                addStick(pelvis, rKnee, 0.95);
+                addStick(rKnee, rFoot, 0.95);
+                addStick(lKnee, rKnee, 0.12, 32);
+
+                addStick(pelvis, tailMid, 0.85);
+                addStick(tailMid, tailTip, 0.85);
+            }
+
+            // ==========================================
+            // 5. ENVIRONMENT, COLLECTIBLES & BATTLE LOGIC
+            // ==========================================
+            function buildPlaygroundEnvironment() {
+                const groundY = WORLD_H - GROUND_HEIGHT;
+                const platH = 24;
+
+                // 16 Floating Jungle Platforms across 2800x1600 Arena
+                platforms = [
+                    // Lower Tier
+                    { x: 380, y: groundY - 210, w: 230, h: platH },
+                    { x: 920, y: groundY - 240, w: 250, h: platH },
+                    { x: 1400, y: groundY - 190, w: 260, h: platH },
+                    { x: 1900, y: groundY - 240, w: 250, h: platH },
+                    { x: 2420, y: groundY - 210, w: 230, h: platH },
+
+                    // Mid Tier
+                    { x: 640, y: groundY - 470, w: 240, h: platH },
+                    { x: 1160, y: groundY - 450, w: 230, h: platH },
+                    { x: 1640, y: groundY - 450, w: 230, h: platH },
+                    { x: 2160, y: groundY - 470, w: 240, h: platH },
+
+                    // High Canopy
+                    { x: 420, y: groundY - 740, w: 220, h: platH },
+                    { x: 940, y: groundY - 760, w: 240, h: platH },
+                    { x: 1400, y: groundY - 720, w: 280, h: platH },
+                    { x: 1860, y: groundY - 760, w: 240, h: platH },
+                    { x: 2380, y: groundY - 740, w: 220, h: platH },
+
+                    // Sky Crown
+                    { x: 1140, y: groundY - 1020, w: 220, h: platH },
+                    { x: 1660, y: groundY - 1020, w: 220, h: platH }
+                ];
+
+                // 5 Bouncy Spring Trampolines
+                const trampW = 155;
+                const trampH = 22;
+                trampolines = [
+                    { x: 250, y: groundY - trampH / 2, w: trampW, h: trampH, bounceAnim: 0 },
+                    { x: 780, y: groundY - trampH / 2, w: trampW, h: trampH, bounceAnim: 0 },
+                    { x: 1400, y: groundY - trampH / 2, w: trampW + 25, h: trampH, bounceAnim: 0 },
+                    { x: 2020, y: groundY - trampH / 2, w: trampW, h: trampH, bounceAnim: 0 },
+                    { x: 2550, y: groundY - trampH / 2, w: trampW, h: trampH, bounceAnim: 0 }
+                ];
+
+                // Decorative Drifting Clouds
+                clouds = [];
+                for (let i = 0; i < 16; i++) {
+                    clouds.push({
+                        x: (i * 190) % WORLD_W,
+                        y: 90 + (i % 5) * 145,
+                        scale: 0.75 + (i % 4) * 0.25,
+                        speed: 0.18 + (i % 3) * 0.1
+                    });
+                }
+            }
+
+            function spawnBananas(count = 14) {
+                for (let i = 0; i < count; i++) {
+                    if (bananas.length >= 24) break;
+                    const margin = 120;
+                    const bx = margin + Math.random() * (WORLD_W - margin * 2);
+                    const by = 220 + Math.random() * (WORLD_H - GROUND_HEIGHT - 290);
+                    bananas.push({
+                        x: bx,
+                        baseY: by,
+                        y: by,
+                        phase: Math.random() * Math.PI * 2,
+                        radius: 24
+                    });
+                }
+            }
+
+            function spawnCheeseWedges(x, y, count = 6) {
+                for (let i = 0; i < count; i++) {
+                    if (cheeses.length >= 34) break;
+                    const angle = -Math.PI * 0.85 + (Math.PI * 0.7 * i) / Math.max(1, count - 1) + (Math.random() - 0.5) * 0.25;
+                    const speed = 5 + Math.random() * 6;
+                    cheeses.push({
+                        x: clampFinite(x, 60, WORLD_W - 60, WORLD_W / 2),
+                        y: clampFinite(y, 90, WORLD_H - GROUND_HEIGHT - 40, WORLD_H - 200),
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 3.5,
+                        phase: Math.random() * Math.PI * 2,
+                        radius: 24
+                    });
+                }
+            }
+
+            function spawnMapPowerups(count = 1) {
+                const keys = Object.keys(POWERUP_TYPES);
+                const groundY = WORLD_H - GROUND_HEIGHT;
+
+                for (let i = 0; i < count; i++) {
+                    if (mapPowerups.length >= MAX_MAP_POWERUPS) break;
+                    const typeKey = keys[Math.floor(Math.random() * keys.length)];
+                    const def = POWERUP_TYPES[typeKey];
+
+                    let px = WORLD_W / 2;
+                    let py = groundY - 42;
+
+                    if (platforms.length > 0 && Math.random() < 0.72) {
+                        const plat = platforms[Math.floor(Math.random() * platforms.length)];
+                        px = plat.x + (Math.random() - 0.5) * (plat.w * 0.55);
+                        py = plat.y - plat.h / 2 - 32;
+                    } else {
+                        px = 180 + Math.random() * (WORLD_W - 360);
+                        py = groundY - 38;
+                    }
+
+                    mapPowerups.push({
+                        type: typeKey,
+                        def,
+                        x: clampFinite(px, 100, WORLD_W - 100, WORLD_W / 2),
+                        baseY: clampFinite(py, 110, groundY - 34, groundY - 40),
+                        y: py,
+                        phase: Math.random() * Math.PI * 2,
+                        radius: 26,
+                        life: 1500
+                    });
+                }
+            }
+
+            let lastPowerupHudHtml = '';
+            function updatePowerupHUD() {
+                let html = '';
+                for (const key of Object.keys(POWERUP_TYPES)) {
+                    const remaining = activeBuffs[key];
+                    if (remaining > 0) {
+                        const def = POWERUP_TYPES[key];
+                        const pct = Math.max(0, Math.min(100, Math.round((remaining / def.duration) * 100)));
+                        const secs = (remaining / 60).toFixed(1);
+                        html += `
+                            <div class="${def.hudBg} text-white px-2.5 py-1 rounded-xl shadow-md border-2 border-white flex flex-col gap-0.5 min-w-[116px]">
+                                <div class="flex items-center justify-between text-xs font-bold gap-1.5">
+                                    <span>${def.emoji} ${def.name}</span>
+                                    <span class="font-mono text-[11px]">${secs}s</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-black/30 rounded-full overflow-hidden">
+                                    <div class="h-full bg-white rounded-full transition-all duration-75" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+                if (html !== lastPowerupHudHtml) {
+                    lastPowerupHudHtml = html;
+                    powerupHudEl.innerHTML = html;
+                }
+            }
+
+            function throwSnack(isAutoRapid = false) {
+                if (!monkeyRefs.rHand || !monkeyRefs.head) return;
+
+                const isRapid = activeBuffs.rapidCannon > 0;
+                let emoji = '🍌';
+
+                if (isRapid) {
+                    emoji = Math.random() < 0.5 ? '🧀' : '🍌';
+                } else if (cheeseCount > 0) {
+                    cheeseCount--;
+                    scoreCheeseEl.textContent = cheeseCount;
+                    emoji = '🧀';
+                } else if (bananaCount > 0) {
+                    bananaCount--;
+                    scoreBananaEl.textContent = bananaCount;
+                    emoji = '🍌';
+                }
+
+                const origin = monkeyRefs.rHand;
+                let nearestMonster = null;
+                let bestDist = Infinity;
+                for (const m of monsters) {
+                    if (m.dizzyTimer > 0) continue;
+                    const d = Math.hypot(m.x - origin.x, m.y - origin.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nearestMonster = m;
+                    }
+                }
+
+                if (isAutoRapid && (!nearestMonster || bestDist > 1150)) {
+                    return;
+                }
+
+                let baseAngle = monkeyRefs.rHand.x >= monkeyRefs.head.x ? -0.25 : -Math.PI + 0.25;
+                if (nearestMonster) {
+                    const dx = nearestMonster.x - origin.x;
+                    const dy = (nearestMonster.y - 25) - origin.y;
+                    baseAngle = Math.atan2(dy - 45, dx);
+                }
+
+                const spreadAngles = isRapid ? [-0.16, 0, 0.16] : [0];
+                const speed = isRapid ? 21 : 18;
+
+                for (const offset of spreadAngles) {
+                    const ang = baseAngle + offset;
+                    const vx = Math.cos(ang) * speed;
+                    const vy = Math.sin(ang) * speed;
+
+                    projectiles.push({
+                        x: origin.x,
+                        y: origin.y,
+                        vx,
+                        vy,
+                        rotation: 0,
+                        vRot: (Math.sign(vx) || 1) * 0.35,
+                        emoji: isRapid && offset === 0 ? '🧀' : emoji,
+                        radius: 18,
+                        life: 180
+                    });
+                }
+
+                origin.oldX = origin.x - Math.cos(baseAngle) * 12;
+                origin.oldY = origin.y - Math.sin(baseAngle) * 12;
+
+                setMood('hero', 45);
+                if (!isAutoRapid || Math.random() < 0.45) {
+                    SFX.throwWhoosh();
+                }
+            }
+
+            function updateMonsterButtonUI() {
+                if (monsters.length > 0) {
+                    textMonster.textContent = monsters.length === 1 ? 'Spawn Monster (1)' : `Spawn Monster (${monsters.length})`;
+                } else {
+                    textMonster.textContent = 'Spawn Monster';
+                }
+            }
+
+            function updateHordeButtonUI() {
+                if (hordeMode) {
+                    textHorde.textContent = 'Horde Mode: ON';
+                    btnHorde.classList.remove('bg-slate-600', 'hover:bg-slate-700');
+                    btnHorde.classList.add('bg-orange-500', 'hover:bg-orange-600');
+                } else {
+                    textHorde.textContent = 'Horde Mode: OFF';
+                    btnHorde.classList.remove('bg-orange-500', 'hover:bg-orange-600');
+                    btnHorde.classList.add('bg-slate-600', 'hover:bg-slate-700');
+                }
+            }
+
+            function pickMonsterTier() {
+                const roll = Math.random();
+                if (hordeMode) {
+                    if (waveNumber >= 3 && roll < 0.32) return MONSTER_TIERS.hard;
+                    if (roll < 0.65) return MONSTER_TIERS.medium;
+                    return MONSTER_TIERS.easy;
+                }
+                if (roll < 0.38) return MONSTER_TIERS.easy;
+                if (roll < 0.78) return MONSTER_TIERS.medium;
+                return MONSTER_TIERS.hard;
+            }
+
+            function spawnSingleMonster(offsetSide = null, customLabel = null, forcedTierKey = null) {
+                if (monsters.length >= MAX_MONSTERS) return null;
+
+                const tierDef = forcedTierKey ? MONSTER_TIERS[forcedTierKey] : pickMonsterTier();
+                const monkeyX = monkeyRefs.pelvis ? monkeyRefs.pelvis.x : WORLD_W / 2;
+                const monkeyY = monkeyRefs.pelvis ? monkeyRefs.pelvis.y : WORLD_H - GROUND_HEIGHT - 120;
+
+                const side = offsetSide !== null ? offsetSide : (Math.random() < 0.5 ? -1 : 1);
+                const distance = 420 + Math.random() * 240;
+                const spawnX = clampFinite(monkeyX + side * distance, 95, WORLD_W - 95, WORLD_W / 2);
+                const spawnY = clampFinite(monkeyY - 80, 180, WORLD_H - GROUND_HEIGHT - tierDef.radius - 10, WORLD_H - 250);
+
+                const newMonster = {
+                    tier: tierDef.tier,
+                    def: tierDef,
+                    x: spawnX,
+                    y: spawnY,
+                    vx: 0,
+                    vy: -4,
+                    radius: tierDef.radius,
+                    hp: tierDef.hp,
+                    maxHp: tierDef.hp,
+                    cooldown: 0,
+                    hitFlash: 0,
+                    dizzyTimer: 0,
+                    chompAnim: 0,
+                    hopTimer: Math.floor(Math.random() * 35),
+                    speedMult: tierDef.speedMult * (0.94 + Math.random() * 0.12),
+                    wasAirborne: false
+                };
+
+                monsters.push(newMonster);
+                updateMonsterButtonUI();
+                SFX.monsterGrowl(tierDef.pitch);
+                spawnParticles(spawnX, spawnY, tierDef.bodyColor, 16, 'cheese');
+                const label = customLabel || `${tierDef.name.toUpperCase()}! 👾`;
+                addPopup(spawnX, spawnY - tierDef.radius - 26, label, tierDef.badgeColor);
+                setMood('hero', 75);
+                return newMonster;
+            }
+
+            function spawnMonsterWave() {
+                if (!hordeMode) return;
+                waveNumber++;
+                const activeCount = monsters.filter(m => m.dizzyTimer === 0).length;
+                const desiredCount = Math.min(MAX_MONSTERS, Math.max(2, activeCount + 2));
+                const toSpawn = Math.max(0, desiredCount - activeCount);
+
+                for (let i = 0; i < toSpawn; i++) {
+                    const side = i % 2 === 0 ? -1 : 1;
+                    let forcedTier = null;
+                    if (i === 0 && waveNumber % 2 === 0) forcedTier = 'hard';
+                    else if (i === 1) forcedTier = 'easy';
+                    spawnSingleMonster(side, i === 0 ? `WAVE ${waveNumber}! 👾` : null, forcedTier);
+                }
+            }
+
+            function bonkMonster(targetMonster, impactX, impactY, knockDirX, damage = 1, label = 'BONK! 💥') {
+                if (!targetMonster || targetMonster.dizzyTimer > 0) return;
+
+                targetMonster.hp = Math.max(0, targetMonster.hp - damage);
+                targetMonster.hitFlash = 1.0;
+                targetMonster.cooldown = 28;
+
+                const kb = targetMonster.def.knockbackMult;
+                targetMonster.vx = knockDirX * 12 * kb;
+                targetMonster.vy = -9 * Math.max(0.55, kb);
+
+                SFX.cartoonBonk();
+                setMood('hero', 65);
+                addPopup(targetMonster.x, targetMonster.y - targetMonster.radius - 26, label, '#fde047');
+                spawnParticles(impactX, impactY, '#facc15', 14, 'cheese');
+                spawnParticles(impactX, impactY, '#ffffff', 10, 'star');
+
+                if (targetMonster.hp <= 0) {
+                    targetMonster.dizzyTimer = 52;
+                    targetMonster.vy = -12;
+                    monsterWins++;
+                    scoreWinsEl.textContent = monsterWins;
+                    SFX.victoryFanfare();
+                    const winMsg = targetMonster.tier === 'hard'
+                        ? 'BOSS POOF! +8 🧀⭐⭐⭐'
+                        : `DIZZY POOF! +${targetMonster.def.cheeseReward} 🧀`;
+                    addPopup(targetMonster.x, targetMonster.y - targetMonster.radius - 48, winMsg, '#fef08a');
+
+                    if (hordeMode) {
+                        spawnMonsterWave();
+                    }
+                }
+            }
+
+            // ==========================================
+            // 6. PHYSICS SIMULATION STEP
+            // ==========================================
+            function updatePhysics(time) {
+                const groundY = WORLD_H - GROUND_HEIGHT;
+                const effectiveGravityScale = activeBuffs.superBounce > 0 ? gravityScale * 0.58 : gravityScale;
+                const effectiveBounceScale = activeBuffs.superBounce > 0 ? Math.min(1.35, bounceScale * 1.32) : bounceScale;
+                const gravity = 0.48 * effectiveGravityScale;
+                const damping = 0.988;
+
+                // Update Active Powerup Timers & Auto Rapid Cannon
+                for (const key of Object.keys(activeBuffs)) {
+                    if (activeBuffs[key] > 0) {
+                        activeBuffs[key]--;
+                    }
+                }
+                updatePowerupHUD();
+
+                if (activeBuffs.rapidCannon > 0) {
+                    autoCannonTimer++;
+                    if (autoCannonTimer % 18 === 0 && monsters.some(m => m.dizzyTimer === 0)) {
+                        throwSnack(true);
+                    }
+                }
+
+                // Periodically spawn random temporary powerups around the map
+                powerupSpawnTimer--;
+                if (powerupSpawnTimer <= 0) {
+                    powerupSpawnTimer = 420;
+                    if (mapPowerups.length < MAX_MAP_POWERUPS) {
+                        spawnMapPowerups(1);
+                    }
+                }
+
+                if (pointer.active) {
+                    updatePointerWorldCoords();
+                }
+
+                // 1. Integrate Verlet Nodes
+                for (const node of monkeyNodes) {
+                    if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) {
+                        node.x = WORLD_W / 2;
+                        node.y = groundY - 200;
+                        node.oldX = node.x;
+                        node.oldY = node.y;
+                    }
+
+                    if (pointer.active && pointer.grabbedNode === node) {
+                        const dx = pointer.x - node.x;
+                        const dy = pointer.y - node.y;
+                        node.oldX = node.x - dx * 0.42;
+                        node.oldY = node.y - dy * 0.42;
+                        node.x = clampFinite(node.x + dx * 0.52, node.radius + 14, WORLD_W - node.radius - 14, node.x);
+                        node.y = clampFinite(node.y + dy * 0.52, node.radius + 54, groundY - node.radius, node.y);
+                        continue;
+                    }
+
+                    const vx = clampFinite((node.x - node.oldX) * damping, -35, 35, 0);
+                    const vy = clampFinite((node.y - node.oldY) * damping, -35, 35, 0);
+
+                    node.oldX = node.x;
+                    node.oldY = node.y;
+
+                    node.x = clampFinite(node.x + vx, node.radius + 14, WORLD_W - node.radius - 14, WORLD_W / 2);
+                    node.y = clampFinite(node.y + vy + gravity, node.radius + 54, groundY - node.radius, groundY - 120);
+                }
+
+                // 2. Solve Distance Constraints & World Collisions
+                for (let iter = 0; iter < 6; iter++) {
+                    for (const stick of monkeySticks) {
+                        const dx = stick.b.x - stick.a.x;
+                        const dy = stick.b.y - stick.a.y;
+                        const dist = Math.hypot(dx, dy) || 0.001;
+                        const diff = (stick.length - dist) / dist;
+                        const offsetX = dx * diff * 0.5 * stick.stiffness;
+                        const offsetY = dy * diff * 0.5 * stick.stiffness;
+
+                        if (!(pointer.active && pointer.grabbedNode === stick.a)) {
+                            stick.a.x -= offsetX;
+                            stick.a.y -= offsetY;
+                        }
+                        if (!(pointer.active && pointer.grabbedNode === stick.b)) {
+                            stick.b.x += offsetX;
+                            stick.b.y += offsetY;
+                        }
+                    }
+
+                    for (const node of monkeyNodes) {
+                        const r = node.radius;
+                        const vx = clampFinite(node.x - node.oldX, -35, 35, 0);
+                        const vy = clampFinite(node.y - node.oldY, -35, 35, 0);
+
+                        const minX = r + 14;
+                        const maxX = WORLD_W - r - 14;
+
+                        if (node.x < minX) {
+                            node.x = minX;
+                            node.oldX = node.x + vx * effectiveBounceScale;
+                        } else if (node.x > maxX) {
+                            node.x = maxX;
+                            node.oldX = node.x + vx * effectiveBounceScale;
+                        }
+
+                        if (node.y < r + 54) {
+                            node.y = r + 54;
+                            node.oldY = node.y + vy * effectiveBounceScale;
+                        }
+
+                        let hitTrampoline = false;
+                        for (const tramp of trampolines) {
+                            const halfW = tramp.w / 2;
+                            const topY = tramp.y - tramp.h / 2;
+                            if (
+                                node.x >= tramp.x - halfW &&
+                                node.x <= tramp.x + halfW &&
+                                node.y + r >= topY &&
+                                node.oldY + r <= topY + 24 &&
+                                vy >= 0
+                            ) {
+                                const trampBoost = activeBuffs.superBounce > 0 ? 23 : 17;
+                                node.y = topY - r;
+                                node.oldY = node.y + Math.max(trampBoost, vy * 1.48);
+                                hitTrampoline = true;
+                                if (tramp.bounceAnim <= 0.1) {
+                                    tramp.bounceAnim = 1.0;
+                                    SFX.boing();
+                                    setMood('surprised', 70);
+                                    spawnParticles(tramp.x, topY, '#34d399', 12);
+                                }
+                            }
+                        }
+
+                        if (!hitTrampoline && node.y > groundY - r) {
+                            node.y = groundY - r;
+                            const minGroundHop = activeBuffs.superBounce > 0 && Math.abs(vy) > 3 ? 11 : 0;
+                            node.oldY = node.y + Math.max(minGroundHop, vy * effectiveBounceScale);
+                            node.oldX = node.x - vx * 0.85;
+                        }
+
+                        for (const plat of platforms) {
+                            const halfW = plat.w / 2;
+                            const topY = plat.y - plat.h / 2;
+                            const botY = plat.y + plat.h / 2;
+
+                            if (node.x + r * 0.6 > plat.x - halfW && node.x - r * 0.6 < plat.x + halfW) {
+                                if (node.y + r >= topY && node.oldY + r <= topY + 14 && vy >= 0) {
+                                    node.y = topY - r;
+                                    node.oldY = node.y + vy * effectiveBounceScale;
+                                    node.oldX = node.x - vx * 0.88;
+                                } else if (node.y - r <= botY && node.oldY - r >= botY - 14 && vy < 0) {
+                                    node.y = botY + r;
+                                    node.oldY = node.y + vy * effectiveBounceScale;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Smooth Follow-Camera Tracking the Monkey
+                if (monkeyRefs.pelvis && Number.isFinite(monkeyRefs.pelvis.x) && Number.isFinite(monkeyRefs.pelvis.y)) {
+                    const maxCamX = Math.max(0, WORLD_W - viewW);
+                    const maxCamY = Math.max(0, WORLD_H - viewH);
+                    const targetCamX = clampFinite(monkeyRefs.pelvis.x - viewW * 0.5, 0, maxCamX, 0);
+                    const targetCamY = clampFinite(monkeyRefs.pelvis.y - viewH * 0.52, 0, maxCamY, 0);
+                    camera.x = clampFinite(camera.x + (targetCamX - camera.x) * 0.12, 0, maxCamX, 0);
+                    camera.y = clampFinite(camera.y + (targetCamY - camera.y) * 0.12, 0, maxCamY, 0);
+                }
+
+                // 4. Update Thrown Banana / Cheese Projectiles
+                for (let i = projectiles.length - 1; i >= 0; i--) {
+                    const p = projectiles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.35 * Math.max(0.4, gravityScale);
+                    p.rotation += p.vRot;
+                    p.life--;
+
+                    if (p.y > groundY - p.radius) {
+                        p.y = groundY - p.radius;
+                        p.vy = -Math.abs(p.vy) * 0.65;
+                        p.vx *= 0.85;
+                    }
+
+                    let hitAny = false;
+                    for (const m of monsters) {
+                        if (m.dizzyTimer === 0) {
+                            const dist = Math.hypot(p.x - m.x, p.y - m.y);
+                            if (dist < p.radius + m.radius) {
+                                const knockDir = Math.sign(p.vx) || 1;
+                                const label = p.emoji === '🧀' ? 'SUPER CHEESE BONK! 🧀💥' : 'BANANA BONK! 🍌💥';
+                                const dmg = p.emoji === '🧀' ? 2 : 1;
+                                bonkMonster(m, p.x, p.y, knockDir, dmg, label);
+                                hitAny = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (hitAny || p.life <= 0 || p.x < -60 || p.x > WORLD_W + 60) {
+                        projectiles.splice(i, 1);
+                    }
+                }
+
+                // 5. Update All Chasing Cheese Monsters & Slapstick Combat
+                for (let mi = monsters.length - 1; mi >= 0; mi--) {
+                    const m = monsters[mi];
+                    if (!monkeyRefs.pelvis) break;
+
+                    if (m.cooldown > 0) m.cooldown--;
+                    if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - 0.08);
+                    if (m.chompAnim > 0) m.chompAnim = Math.max(0, m.chompAnim - 0.06);
+
+                    if (m.dizzyTimer > 0) {
+                        m.dizzyTimer--;
+                        m.x += m.vx;
+                        m.y += m.vy;
+                        m.vy += 0.45;
+                        if (m.y > groundY - m.radius) {
+                            m.y = groundY - m.radius;
+                            m.vy = -6;
+                        }
+
+                        if (m.dizzyTimer === 0) {
+                            spawnCheeseWedges(m.x, m.y - 15, m.def.cheeseReward);
+                            spawnParticles(m.x, m.y, '#facc15', m.tier === 'hard' ? 32 : 22, 'cheese');
+                            spawnParticles(m.x, m.y, m.def.bodyColor, 18, 'star');
+                            SFX.cheeseFanfare();
+                            monsters.splice(mi, 1);
+                            updateMonsterButtonUI();
+                        }
+                        continue;
+                    }
+
+                    const targetX = monkeyRefs.pelvis.x;
+                    const targetY = monkeyRefs.pelvis.y;
+                    const dx = targetX - m.x;
+                    const dy = targetY - m.y;
+                    const dirX = Math.sign(dx) || 1;
+
+                    m.vx += dirX * 0.34 * m.speedMult;
+                    m.vx *= 0.92;
+                    m.vy += Math.max(0.25, 0.48 * gravityScale);
+
+                    for (let oi = 0; oi < monsters.length; oi++) {
+                        if (oi === mi) continue;
+                        const other = monsters[oi];
+                        const sepX = m.x - other.x;
+                        const sepY = m.y - other.y;
+                        const sepDist = Math.hypot(sepX, sepY);
+                        const minSep = m.radius + other.radius;
+                        if (sepDist > 0 && sepDist < minSep) {
+                            m.vx += (sepX / sepDist) * 0.55;
+                        }
+                    }
+
+                    m.hopTimer++;
+                    const onGround = m.y >= groundY - m.radius - 2;
+                    if (onGround && m.hopTimer % m.def.hopInterval === 0) {
+                        m.vy = dy < -70 ? m.def.highJump : m.def.hopJump;
+                        m.vx += dirX * (m.tier === 'easy' ? 4.2 : 3.2);
+                        m.wasAirborne = true;
+                    }
+
+                    m.x += m.vx;
+                    m.y += m.vy;
+
+                    const minMonsterX = m.radius + 14;
+                    const maxMonsterX = WORLD_W - m.radius - 14;
+                    if (m.x < minMonsterX) {
+                        m.x = minMonsterX;
+                        m.vx = Math.abs(m.vx);
+                    } else if (m.x > maxMonsterX) {
+                        m.x = maxMonsterX;
+                        m.vx = -Math.abs(m.vx);
+                    }
+
+                    if (m.y < m.radius + 54) {
+                        m.y = m.radius + 54;
+                        m.vy = Math.abs(m.vy) * 0.5;
+                    } else if (m.y > groundY - m.radius) {
+                        if (m.tier === 'hard' && m.wasAirborne && m.vy > 6) {
+                            spawnParticles(m.x, groundY - 4, '#fb923c', 12, 'cheese');
+                            if (monkeyRefs.pelvis && Math.abs(monkeyRefs.pelvis.x - m.x) < 220 && monkeyRefs.pelvis.y > groundY - 90) {
+                                for (const node of monkeyNodes) {
+                                    node.oldY = node.y + 8;
+                                }
+                            }
+                        }
+                        m.y = groundY - m.radius;
+                        m.vy = 0;
+                        m.wasAirborne = false;
+                    }
+
+                    for (const plat of platforms) {
+                        const halfW = plat.w / 2;
+                        const topY = plat.y - plat.h / 2;
+                        if (
+                            m.x > plat.x - halfW &&
+                            m.x < plat.x + halfW &&
+                            m.y + m.radius >= topY &&
+                            m.y + m.radius - m.vy <= topY + 16 &&
+                            m.vy >= 0
+                        ) {
+                            m.y = topY - m.radius;
+                            m.vy = 0;
+                            m.wasAirborne = false;
+                        }
+                    }
+
+                    if (m.cooldown === 0) {
+                        let hitNode = null;
+                        let fastestSpeed = 0;
+
+                        for (const node of monkeyNodes) {
+                            const dist = Math.hypot(node.x - m.x, node.y - m.y);
+                            if (dist < node.radius + m.radius - 2) {
+                                const speed = Math.hypot(node.x - node.oldX, node.y - node.oldY);
+                                if (speed > fastestSpeed) {
+                                    fastestSpeed = speed;
+                                    hitNode = node;
+                                }
+                            }
+                        }
+
+                        if (hitNode) {
+                            const isLimb = ['lHand', 'rHand', 'lFoot', 'rFoot'].includes(hitNode.name);
+                            const isMegaPunch = activeBuffs.megaPunch > 0;
+                            const isBubbleShield = activeBuffs.bubbleShield > 0;
+                            const isAttacking = pointer.active || fastestSpeed > 6.5 || (isLimb && fastestSpeed > 4.2) || (isMegaPunch && fastestSpeed > 3.0);
+
+                            if (isAttacking) {
+                                const knockDir = m.x >= hitNode.x ? 1 : -1;
+                                const dmg = isMegaPunch ? 2 : 1;
+                                const label = isMegaPunch
+                                    ? 'MEGA PUNCH! 🥊🔥'
+                                    : (isLimb ? 'MONKEY PUNCH! 👊💥' : 'SLAM BONK! 💥');
+                                bonkMonster(m, hitNode.x, hitNode.y, knockDir, dmg, label);
+                                if (isMegaPunch) {
+                                    spawnParticles(hitNode.x, hitNode.y, '#ef4444', 14, 'star');
+                                }
+                                hitNode.oldX = hitNode.x + knockDir * 6;
+                                hitNode.oldY = hitNode.y + 5;
+                            } else if (isBubbleShield) {
+                                m.cooldown = 36;
+                                const bounceDir = m.x >= monkeyRefs.pelvis.x ? 1 : -1;
+                                m.vx = bounceDir * 14 * m.def.knockbackMult;
+                                m.vy = -10;
+                                SFX.shieldBounce();
+                                spawnParticles((monkeyRefs.pelvis.x + m.x) / 2, (monkeyRefs.pelvis.y + m.y) / 2, '#38bdf8', 14);
+                                addPopup(monkeyRefs.pelvis.x, monkeyRefs.pelvis.y - 65, 'BUBBLE BOUNCE! 🫧', '#7dd3fc');
+                            } else {
+                                // Safely launch the monkey intact into a burst of collectible cheese wedges
+                                m.cooldown = 55;
+                                m.chompAnim = 1.0;
+
+                                const launchDirX = monkeyRefs.pelvis.x >= m.x ? 1 : -1;
+                                const launchPower = m.tier === 'hard' ? 13 : (m.tier === 'easy' ? 7 : 9);
+                                for (const node of monkeyNodes) {
+                                    node.oldX = node.x - launchDirX * (launchPower + Math.random() * 4);
+                                    node.oldY = node.y + (13 + Math.random() * 4);
+                                }
+
+                                m.vx = -launchDirX * 7;
+                                m.vy = -6;
+
+                                setMood('surprised', 85);
+                                SFX.cheeseFanfare();
+                                SFX.squeak();
+
+                                const burstX = (monkeyRefs.pelvis.x + m.x) / 2;
+                                const burstY = (monkeyRefs.pelvis.y + m.y) / 2;
+                                spawnCheeseWedges(burstX, burstY, 4);
+                                spawnParticles(burstX, burstY, '#facc15', 16, 'cheese');
+                                addPopup(burstX, burstY - 30, 'CHEESE POP! 🧀', '#fef08a');
+                            }
+                        }
+                    }
+                }
+
+                // 6. Update Map Powerups, Collectible Bananas & Cheese Wedges
+                for (let i = mapPowerups.length - 1; i >= 0; i--) {
+                    const pu = mapPowerups[i];
+                    pu.y = pu.baseY + Math.sin(time * 0.005 + pu.phase) * 8;
+                    pu.life--;
+
+                    let pickedUp = false;
+                    for (const node of monkeyNodes) {
+                        if (Math.hypot(node.x - pu.x, node.y - pu.y) < node.radius + pu.radius) {
+                            pickedUp = true;
+                            break;
+                        }
+                    }
+
+                    if (pickedUp) {
+                        activeBuffs[pu.type] = pu.def.duration;
+                        updatePowerupHUD();
+                        setMood('hero', 90);
+                        SFX.powerupPickup();
+                        spawnParticles(pu.x, pu.y, pu.def.bg, 18, 'star');
+                        spawnParticles(pu.x, pu.y, pu.def.ring, 14);
+                        addPopup(pu.x, pu.y - 34, `${pu.def.emoji} ${pu.def.name.toUpperCase()}!`, '#ffffff');
+                        mapPowerups.splice(i, 1);
+                    } else if (pu.life <= 0) {
+                        mapPowerups.splice(i, 1);
+                    }
+                }
+
+                for (let i = bananas.length - 1; i >= 0; i--) {
+                    const b = bananas[i];
+                    b.y = b.baseY + Math.sin(time * 0.004 + b.phase) * 7;
+
+                    let pickedUp = false;
+                    for (const node of monkeyNodes) {
+                        if (Math.hypot(node.x - b.x, node.y - b.y) < node.radius + b.radius) {
+                            pickedUp = true;
+                            break;
+                        }
+                    }
+
+                    if (pickedUp) {
+                        bananaCount++;
+                        scoreBananaEl.textContent = bananaCount;
+                        setMood('yummy', 65);
+                        SFX.chime();
+                        spawnParticles(b.x, b.y, '#facc15', 12);
+                        bananas.splice(i, 1);
+
+                        if (bananas.length < 8) {
+                            spawnBananas(8);
+                        }
+                    }
+                }
+
+                for (let i = cheeses.length - 1; i >= 0; i--) {
+                    const c = cheeses[i];
+                    c.x += c.vx;
+                    c.y += c.vy;
+                    c.vx *= 0.94;
+                    c.vy = c.vy * 0.94 + Math.sin(time * 0.006 + c.phase) * 0.25;
+
+                    const margin = 45;
+                    if (c.x < margin) { c.x = margin; c.vx = Math.abs(c.vx); }
+                    if (c.x > WORLD_W - margin) { c.x = WORLD_W - margin; c.vx = -Math.abs(c.vx); }
+                    if (c.y < 75) { c.y = 75; c.vy = Math.abs(c.vy); }
+                    if (c.y > groundY - 25) { c.y = groundY - 25; c.vy = -Math.abs(c.vy) * 0.6; }
+
+                    let pickedUp = false;
+                    for (const node of monkeyNodes) {
+                        if (Math.hypot(node.x - c.x, node.y - c.y) < node.radius + c.radius) {
+                            pickedUp = true;
+                            break;
+                        }
+                    }
+
+                    if (pickedUp) {
+                        cheeseCount++;
+                        scoreCheeseEl.textContent = cheeseCount;
+                        setMood('yummy', 65);
+                        SFX.chime();
+                        spawnParticles(c.x, c.y, '#fde047', 12, 'cheese');
+                        cheeses.splice(i, 1);
+                    }
+                }
+
+                // 7. Update Particles, Popups, Clouds & Timers
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.16;
+                    p.rotation += p.vRot;
+                    p.life -= 0.028;
+                    if (p.life <= 0) particles.splice(i, 1);
+                }
+
+                for (let i = popups.length - 1; i >= 0; i--) {
+                    const pop = popups[i];
+                    pop.y += pop.vy;
+                    pop.vy *= 0.96;
+                    pop.scale = Math.min(1.05, pop.scale + 0.12);
+                    pop.life -= 0.02;
+                    if (pop.life <= 0) popups.splice(i, 1);
+                }
+
+                for (const c of clouds) {
+                    c.x += c.speed;
+                    if (c.x > WORLD_W + 140) c.x = -140;
+                }
+
+                for (const tramp of trampolines) {
+                    if (tramp.bounceAnim > 0) {
+                        tramp.bounceAnim = Math.max(0, tramp.bounceAnim - 0.06);
+                    }
+                }
+
+                if (moodTimer > 0) {
+                    moodTimer--;
+                    if (moodTimer === 0) monkeyMood = 'happy';
+                }
+            }
+
+            // ==========================================
+            // 7. CARTOON CANVAS RENDERER & MINI-MAP
+            // ==========================================
+            function drawRoundedRect(x, y, w, h, r) {
+                ctx.beginPath();
+                if (typeof ctx.roundRect === 'function') {
+                    ctx.roundRect(x, y, w, h, r);
+                } else {
+                    const rad = Array.isArray(r) ? r[0] : r;
+                    ctx.moveTo(x + rad, y);
+                    ctx.lineTo(x + w - rad, y);
+                    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+                    ctx.lineTo(x + w, y + h - rad);
+                    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+                    ctx.lineTo(x + rad, y + h);
+                    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+                    ctx.lineTo(x, y + rad);
+                    ctx.quadraticCurveTo(x, y, x + rad, y);
+                    ctx.closePath();
+                }
+            }
+
+            function drawScene(time) {
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+                skyGrad.addColorStop(0, '#38bdf8');
+                skyGrad.addColorStop(0.7, '#bae6fd');
+                skyGrad.addColorStop(1, '#e0f2fe');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                ctx.save();
+                ctx.translate(-camera.x, -camera.y);
+
+                // Distant Jungle Hills
+                ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
+                for (let hx = 0; hx <= WORLD_W; hx += 420) {
+                    ctx.beginPath();
+                    ctx.arc(hx + camera.x * 0.25, WORLD_H - GROUND_HEIGHT + 40, 260, Math.PI, 0);
+                    ctx.fill();
+                }
+
+                // Fluffy Clouds
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+                for (const c of clouds) {
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.scale(c.scale, c.scale);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                    ctx.arc(24, -8, 32, 0, Math.PI * 2);
+                    ctx.arc(52, 0, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Arena Left & Right Bamboo Borders
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(0, 0, 14, WORLD_H);
+                ctx.fillRect(WORLD_W - 14, 0, 14, WORLD_H);
+
+                // Grassy Ground
+                const groundY = WORLD_H - GROUND_HEIGHT;
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(0, groundY, WORLD_W, GROUND_HEIGHT);
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(0, groundY, WORLD_W, 12);
+
+                // Floating Wooden Platforms
+                for (const plat of platforms) {
+                    ctx.save();
+                    ctx.translate(plat.x, plat.y);
+                    ctx.fillStyle = '#92400e';
+                    drawRoundedRect(-plat.w / 2, -plat.h / 2, plat.w, plat.h, 10);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#4ade80';
+                    drawRoundedRect(-plat.w / 2, -plat.h / 2, plat.w, 8, [10, 10, 2, 2]);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Bouncy Spring Trampolines
+                for (const tramp of trampolines) {
+                    const squish = Math.sin(tramp.bounceAnim * Math.PI) * 7;
+                    ctx.save();
+                    ctx.translate(tramp.x, tramp.y + squish * 0.4);
+
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(-tramp.w / 2 + 12, 0, 8, tramp.h / 2 + 4);
+                    ctx.fillRect(tramp.w / 2 - 20, 0, 8, tramp.h / 2 + 4);
+
+                    ctx.fillStyle = '#f43f5e';
+                    drawRoundedRect(-tramp.w / 2, -tramp.h / 2, tramp.w, tramp.h - 2, 10);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fde047';
+                    drawRoundedRect(-tramp.w / 2 + 14, -tramp.h / 2 + 4, tramp.w - 28, 5, 4);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Collectible Bananas
+                ctx.font = '30px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                for (const b of bananas) {
+                    ctx.save();
+                    ctx.translate(b.x, b.y);
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillText('🍌', 0, 2);
+                    ctx.restore();
+                }
+
+                // Collectible Cheese Wedges
+                for (const c of cheeses) {
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillText('🧀', 0, 2);
+                    ctx.restore();
+                }
+
+                // Random Temporary Map Powerups
+                for (const pu of mapPowerups) {
+                    const pulse = 1 + Math.sin(time * 0.008 + pu.phase) * 0.1;
+                    ctx.save();
+                    ctx.translate(pu.x, pu.y);
+                    ctx.scale(pulse, pulse);
+
+                    ctx.fillStyle = pu.def.bg;
+                    ctx.globalAlpha = 0.25;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+
+                    ctx.fillStyle = pu.def.bg;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.strokeStyle = pu.def.ring;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.font = '24px Fredoka, sans-serif';
+                    ctx.fillText(pu.def.emoji, 0, 2);
+                    ctx.restore();
+                }
+
+                // Thrown Projectiles
+                for (const p of projectiles) {
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation);
+                    ctx.font = '28px Fredoka, sans-serif';
+                    ctx.fillText(p.emoji, 0, 0);
+                    ctx.restore();
+                }
+
+                // Chasing Cheese Monsters
+                for (const m of monsters) {
+                    drawCheeseMonster(m, time);
+                }
+
+                // Ragdoll Monkey
+                drawMonkey();
+
+                // Grab Indicator Ring & Line
+                if (pointer.active && pointer.grabbedNode) {
+                    const gn = pointer.grabbedNode;
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                    ctx.lineWidth = 3.5;
+                    ctx.setLineDash([7, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(gn.x, gn.y);
+                    ctx.lineTo(pointer.x, pointer.y);
+                    ctx.stroke();
+
+                    ctx.setLineDash([]);
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(gn.x, gn.y, gn.radius + 7, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Particles
+                for (const p of particles) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation);
+                    ctx.fillStyle = p.color;
+
+                    if (p.shape === 'cheese') {
+                        const s = p.size;
+                        ctx.beginPath();
+                        ctx.moveTo(-s, s * 0.7);
+                        ctx.lineTo(s, s * 0.7);
+                        ctx.lineTo(0, -s);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.fillStyle = '#ca8a04';
+                        ctx.beginPath();
+                        ctx.arc(0, s * 0.2, s * 0.22, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (p.shape === 'star') {
+                        drawStarPath(ctx, 0, 0, 5, p.size * 1.4, p.size * 0.6);
+                        ctx.fill();
+                    } else {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+                // Cartoon Popups
+                for (const pop of popups) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.min(1, pop.life * 1.4);
+                    ctx.translate(pop.x, pop.y);
+                    ctx.scale(pop.scale, pop.scale);
+                    ctx.font = 'bold 22px Fredoka, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.lineWidth = 5;
+                    ctx.strokeStyle = '#1e1b4b';
+                    ctx.strokeText(pop.text, 0, 0);
+                    ctx.fillStyle = pop.color;
+                    ctx.fillText(pop.text, 0, 0);
+                    ctx.restore();
+                }
+
+                ctx.restore();
+
+                // Corner Mini-Map Radar
+                drawMiniMap();
+            }
+
+            function drawMiniMap() {
+                const mapW = viewW < 640 ? 115 : 154;
+                const mapH = Math.round(mapW * (WORLD_H / WORLD_W));
+                const padX = 12;
+                const padY = viewW < 640 ? 96 : 72;
+                const scaleX = mapW / WORLD_W;
+                const scaleY = mapH / WORLD_H;
+
+                ctx.save();
+                ctx.translate(padX, padY);
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.lineWidth = 2;
+                drawRoundedRect(0, 0, mapW, mapH, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                // Ground Strip
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(2, mapH - Math.max(4, GROUND_HEIGHT * scaleY), mapW - 4, Math.max(3, GROUND_HEIGHT * scaleY - 1));
+
+                // Platforms
+                ctx.fillStyle = '#d97706';
+                for (const plat of platforms) {
+                    ctx.fillRect(
+                        (plat.x - plat.w / 2) * scaleX,
+                        (plat.y - plat.h / 2) * scaleY,
+                        Math.max(4, plat.w * scaleX),
+                        2.5
+                    );
+                }
+
+                // Monsters
+                for (const m of monsters) {
+                    ctx.fillStyle = m.def.bodyColor;
+                    ctx.beginPath();
+                    ctx.arc(m.x * scaleX, m.y * scaleY, m.tier === 'hard' ? 5.5 : (m.tier === 'easy' ? 3 : 4), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Powerups on Mini-Map
+                for (const pu of mapPowerups) {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(pu.x * scaleX, pu.y * scaleY, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                // Monkey
+                if (monkeyRefs.pelvis) {
+                    ctx.fillStyle = '#fb923c';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(monkeyRefs.pelvis.x * scaleX, monkeyRefs.pelvis.y * scaleY, 4.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                // Camera Viewport Box
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(
+                    camera.x * scaleX,
+                    camera.y * scaleY,
+                    Math.min(mapW, viewW * scaleX),
+                    Math.min(mapH, viewH * scaleY)
+                );
+
+                ctx.restore();
+            }
+
+            function drawStarPath(context, cx, cy, spikes, outerRadius, innerRadius) {
+                let rot = (Math.PI / 2) * 3;
+                let x = cx;
+                let y = cy;
+                const step = Math.PI / spikes;
+                context.beginPath();
+                context.moveTo(cx, cy - outerRadius);
+                for (let i = 0; i < spikes; i++) {
+                    x = cx + Math.cos(rot) * outerRadius;
+                    y = cy + Math.sin(rot) * outerRadius;
+                    context.lineTo(x, y);
+                    rot += step;
+
+                    x = cx + Math.cos(rot) * innerRadius;
+                    y = cy + Math.sin(rot) * innerRadius;
+                    context.lineTo(x, y);
+                    rot += step;
+                }
+                context.closePath();
+            }
+
+            function drawCheeseMonster(m, time) {
+                const chomp = Math.sin(m.chompAnim * Math.PI) * 9;
+                const scale = m.radius / 38;
+                ctx.save();
+                ctx.translate(m.x, m.y);
+
+                if (m.dizzyTimer === 0) {
+                    const barW = Math.max(66, m.radius * 2.1);
+                    const barH = 12;
+                    const barY = -m.radius - 26;
+
+                    ctx.font = 'bold 11px Fredoka, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.lineWidth = 3.5;
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.strokeText(`${m.def.badge} • ${m.def.name}`, 0, barY - 8);
+                    ctx.fillStyle = m.def.badgeColor;
+                    ctx.fillText(`${m.def.badge} • ${m.def.name}`, 0, barY - 8);
+
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+                    drawRoundedRect(-barW / 2, barY, barW, barH, 6);
+                    ctx.fill();
+
+                    const fillW = Math.max(0, ((barW - 4) * m.hp) / m.maxHp);
+                    ctx.fillStyle = m.hp > m.maxHp * 0.4 ? '#facc15' : '#f43f5e';
+                    drawRoundedRect(-barW / 2 + 2, barY + 2, fillW, barH - 4, 4);
+                    ctx.fill();
+                } else {
+                    for (let s = 0; s < 3; s++) {
+                        const ang = time * 0.012 + (s * Math.PI * 2) / 3;
+                        const sx = Math.cos(ang) * (m.radius * 0.9);
+                        const sy = -m.radius - 14 + Math.sin(ang) * 9;
+                        ctx.font = '18px Fredoka, sans-serif';
+                        ctx.fillText('⭐', sx, sy);
+                    }
+                    ctx.rotate(Math.sin(time * 0.04) * 0.35);
+                }
+
+                ctx.scale(scale, scale);
+
+                const stride = Math.sin(m.hopTimer * 0.28) * 5;
+                ctx.fillStyle = m.def.footColor;
+                ctx.beginPath();
+                ctx.ellipse(-15, 34 + stride * 0.4, 12, 8, 0, 0, Math.PI * 2);
+                ctx.ellipse(15, 34 - stride * 0.4, 12, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = m.hitFlash > 0.2 ? '#fef08a' : m.def.bodyColor;
+                ctx.strokeStyle = m.def.strokeColor;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, 38, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                if (m.tier === 'hard') {
+                    ctx.fillStyle = '#facc15';
+                    ctx.strokeStyle = '#78350f';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(-14, -35);
+                    ctx.lineTo(-10, -52);
+                    ctx.lineTo(-3, -40);
+                    ctx.lineTo(0, -56);
+                    ctx.lineTo(3, -40);
+                    ctx.lineTo(10, -52);
+                    ctx.lineTo(14, -35);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.moveTo(-20, -28);
+                ctx.lineTo(-30, -47);
+                ctx.lineTo(-9, -34);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(20, -28);
+                ctx.lineTo(30, -47);
+                ctx.lineTo(9, -34);
+                ctx.closePath();
+                ctx.fill();
+
+                const lookX = monkeyRefs.pelvis && monkeyRefs.pelvis.x < m.x ? -2.5 : 2.5;
+                const eyeList = m.tier === 'easy'
+                    ? [{ ex: -12, ey: -10, r: 9 }, { ex: 12, ey: -10, r: 9 }]
+                    : [{ ex: -14, ey: -10, r: 7.5 }, { ex: 0, ey: -16, r: 8.5 }, { ex: 14, ey: -10, r: 7.5 }];
+
+                eyeList.forEach(eye => {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(eye.ex, eye.ey, eye.r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (m.dizzyTimer > 0) {
+                        ctx.strokeStyle = '#1e1b4b';
+                        ctx.lineWidth = 2.2;
+                        ctx.beginPath();
+                        ctx.moveTo(eye.ex - 3, eye.ey - 3);
+                        ctx.lineTo(eye.ex + 3, eye.ey + 3);
+                        ctx.moveTo(eye.ex + 3, eye.ey - 3);
+                        ctx.lineTo(eye.ex - 3, eye.ey + 3);
+                        ctx.stroke();
+                    } else {
+                        ctx.fillStyle = '#1e1b4b';
+                        ctx.beginPath();
+                        ctx.arc(eye.ex + lookX, eye.ey, eye.r * 0.48, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+
+                ctx.fillStyle = '#4c0519';
+                ctx.beginPath();
+                ctx.ellipse(0, 12, 19, 9 + chomp, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fef08a';
+                [-10, 0, 10].forEach(tx => {
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 4, 4);
+                    ctx.lineTo(tx, 10);
+                    ctx.lineTo(tx + 4, 4);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                ctx.restore();
+            }
+
+            function drawCapsule(a, b, thickness, color) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = thickness;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+            }
+
+            function drawMonkey() {
+                const {
+                    head, neck, pelvis,
+                    lElbow, lHand,
+                    rElbow, rHand,
+                    lKnee, lFoot,
+                    rKnee, rFoot,
+                    tailMid, tailTip
+                } = monkeyRefs;
+
+                if (!head || !neck || !pelvis) return;
+
+                const furDark = '#78350f';
+                const furMain = '#92400e';
+                const skinTan = '#fed7aa';
+                const skinWarm = '#fdba74';
+
+                // Curly Tail
+                ctx.strokeStyle = furDark;
+                ctx.lineWidth = 9;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(pelvis.x, pelvis.y);
+                ctx.quadraticCurveTo(tailMid.x, tailMid.y, tailTip.x, tailTip.y);
+                ctx.stroke();
+
+                // Legs & Feet
+                drawCapsule(pelvis, lKnee, 16, furDark);
+                drawCapsule(lKnee, lFoot, 15, furDark);
+                drawCapsule(pelvis, rKnee, 16, furDark);
+                drawCapsule(rKnee, rFoot, 15, furDark);
+
+                [lFoot, rFoot].forEach(foot => {
+                    ctx.fillStyle = skinWarm;
+                    ctx.beginPath();
+                    ctx.arc(foot.x, foot.y, foot.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Torso + Belly Patch
+                drawCapsule(neck, pelvis, 44, furMain);
+                const midX = (neck.x + pelvis.x) * 0.5;
+                const midY = (neck.y + pelvis.y) * 0.5 + 3;
+                const torsoAngle = Math.atan2(pelvis.y - neck.y, pelvis.x - neck.x) - Math.PI / 2;
+
+                ctx.save();
+                ctx.translate(midX, midY);
+                ctx.rotate(torsoAngle);
+                ctx.fillStyle = skinTan;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 15, 21, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // Arms & Hands
+                drawCapsule(neck, lElbow, 15, furMain);
+                drawCapsule(lElbow, lHand, 14, furMain);
+                drawCapsule(neck, rElbow, 15, furMain);
+                drawCapsule(rElbow, rHand, 14, furMain);
+
+                [lHand, rHand].forEach(hand => {
+                    if (activeBuffs.megaPunch > 0) {
+                        ctx.fillStyle = 'rgba(239, 68, 68, 0.38)';
+                        ctx.beginPath();
+                        ctx.arc(hand.x, hand.y, hand.radius + 12, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.fillStyle = activeBuffs.megaPunch > 0 ? '#ef4444' : skinWarm;
+                    ctx.strokeStyle = activeBuffs.megaPunch > 0 ? '#facc15' : furDark;
+                    ctx.lineWidth = activeBuffs.megaPunch > 0 ? 3.5 : 2.5;
+                    ctx.beginPath();
+                    ctx.arc(hand.x, hand.y, activeBuffs.megaPunch > 0 ? hand.radius + 4 : hand.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+
+                // Powerup Auras
+                if (activeBuffs.bubbleShield > 0) {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+                    ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(pelvis.x, pelvis.y - 16, 86, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (activeBuffs.superBounce > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(163, 230, 53, 0.75)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([8, 6]);
+                    ctx.beginPath();
+                    ctx.arc(pelvis.x, pelvis.y - 14, 78, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Head
+                const headAngle = Math.atan2(head.y - neck.y, head.x - neck.x) + Math.PI / 2;
+                ctx.save();
+                ctx.translate(head.x, head.y);
+                ctx.rotate(headAngle);
+
+                [-28, 28].forEach(ex => {
+                    ctx.fillStyle = furMain;
+                    ctx.beginPath();
+                    ctx.arc(ex, 0, 11, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = skinWarm;
+                    ctx.beginPath();
+                    ctx.arc(ex, 0, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                ctx.fillStyle = furMain;
+                ctx.beginPath();
+                ctx.arc(0, 0, head.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (monsters.length > 0 || monkeyMood === 'hero') {
+                    ctx.fillStyle = '#ef4444';
+                    drawRoundedRect(-26, -18, 52, 7, 3);
+                    ctx.fill();
+                }
+
+                ctx.strokeStyle = furDark;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, -26);
+                ctx.quadraticCurveTo(-6, -36, -11, -32);
+                ctx.moveTo(0, -26);
+                ctx.quadraticCurveTo(6, -37, 10, -31);
+                ctx.stroke();
+
+                ctx.fillStyle = skinTan;
+                ctx.beginPath();
+                ctx.ellipse(-9, -4, 11, 12, 0, 0, Math.PI * 2);
+                ctx.ellipse(9, -4, 11, 12, 0, 0, Math.PI * 2);
+                ctx.ellipse(0, 9, 18, 13, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+                ctx.beginPath();
+                ctx.arc(-15, 6, 4.5, 0, Math.PI * 2);
+                ctx.arc(15, 6, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (monkeyMood === 'yummy') {
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 3;
+                    [-9, 9].forEach(ex => {
+                        ctx.beginPath();
+                        ctx.arc(ex, -3, 5, Math.PI, 0);
+                        ctx.stroke();
+                    });
+                } else {
+                    const eyeR = monkeyMood === 'surprised' ? 6.5 : 5.2;
+                    [-9, 9].forEach(ex => {
+                        ctx.fillStyle = '#1e293b';
+                        ctx.beginPath();
+                        ctx.arc(ex, -4, eyeR, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(ex - 1.8, -6, 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                if (monsters.length > 0 || monkeyMood === 'hero') {
+                    ctx.strokeStyle = furDark;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-15, -11);
+                    ctx.lineTo(-4, -8);
+                    ctx.moveTo(15, -11);
+                    ctx.lineTo(4, -8);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = furDark;
+                ctx.beginPath();
+                ctx.arc(-3, 4, 1.7, 0, Math.PI * 2);
+                ctx.arc(3, 4, 1.7, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = furDark;
+                ctx.lineWidth = 2.6;
+                ctx.lineCap = 'round';
+                if (monkeyMood === 'surprised') {
+                    ctx.fillStyle = '#be123c';
+                    ctx.beginPath();
+                    ctx.arc(0, 13, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(0, 9, 8.5, 0.15 * Math.PI, 0.85 * Math.PI);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+
+            // ==========================================
+            // 8. POINTER / MOUSE / TOUCH INTERACTION
+            // ==========================================
+            function getPointerCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                const screenX = e.clientX - rect.left;
+                const screenY = e.clientY - rect.top;
+                return {
+                    screenX,
+                    screenY,
+                    x: clampFinite(screenX + camera.x, 0, WORLD_W, WORLD_W / 2),
+                    y: clampFinite(screenY + camera.y, 0, WORLD_H, WORLD_H / 2)
+                };
+            }
+
+            canvas.addEventListener('pointerdown', (e) => {
+                unlockAudio();
+                const pos = getPointerCoords(e);
+                pointer.screenX = pos.screenX;
+                pointer.screenY = pos.screenY;
+                pointer.x = pos.x;
+                pointer.y = pos.y;
+
+                // Tapping directly on a monster throws a snack at it
+                for (const m of monsters) {
+                    if (Math.hypot(m.x - pos.x, m.y - pos.y) < m.radius + 18) {
+                        throwSnack();
+                        return;
+                    }
+                }
+
+                let closest = null;
+                let bestDist = 56;
+                for (const node of monkeyNodes) {
+                    const d = Math.hypot(node.x - pos.x, node.y - pos.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        closest = node;
+                    }
+                }
+
+                if (closest) {
+                    pointer.active = true;
+                    pointer.grabbedNode = closest;
+                    try {
+                        canvas.setPointerCapture(e.pointerId);
+                    } catch (err) {}
+                    setMood('hero', 80);
+                    SFX.squeak();
+                    spawnParticles(closest.x, closest.y, '#fde047', 6);
+                }
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!pointer.active) return;
+                const pos = getPointerCoords(e);
+                pointer.screenX = pos.screenX;
+                pointer.screenY = pos.screenY;
+                pointer.x = pos.x;
+                pointer.y = pos.y;
+            });
+
+            function releasePointer(e) {
+                if (pointer.active) {
+                    pointer.active = false;
+                    pointer.grabbedNode = null;
+                    try {
+                        canvas.releasePointerCapture(e.pointerId);
+                    } catch (err) {}
+                }
+            }
+
+            canvas.addEventListener('pointerup', releasePointer);
+            canvas.addEventListener('pointercancel', releasePointer);
+
+            // ==========================================
+            // 9. UI BUTTONS & KEYBOARD SHORTCUTS
+            // ==========================================
+            btnThrow.addEventListener('click', () => {
+                unlockAudio();
+                throwSnack();
+            });
+
+            btnMonster.addEventListener('click', () => {
+                unlockAudio();
+                if (monsters.length >= MAX_MONSTERS) {
+                    for (const m of monsters) {
+                        spawnParticles(m.x, m.y, '#c084fc', 14);
+                    }
+                    monsters = [];
+                    updateMonsterButtonUI();
+                } else {
+                    spawnSingleMonster();
+                }
+            });
+
+            btnHorde.addEventListener('click', () => {
+                unlockAudio();
+                hordeMode = !hordeMode;
+                updateHordeButtonUI();
+                SFX.chime();
+                if (hordeMode && monsters.length === 0) {
+                    waveNumber = 1;
+                    spawnSingleMonster(-1, 'HORDE WAVE 1! 👾');
+                }
+            });
+
+            btnSound.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                iconSound.textContent = soundEnabled ? '🔊' : '🔇';
+                textSound.textContent = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+                if (soundEnabled) {
+                    unlockAudio();
+                    SFX.chime();
+                }
+            });
+
+            btnReset.addEventListener('click', () => {
+                unlockAudio();
+                const startX = WORLD_W / 2;
+                const startY = WORLD_H - GROUND_HEIGHT - 260;
+                initMonkey(startX, startY);
+                setMood('happy', 60);
+                SFX.squeak();
+                spawnParticles(startX, startY, '#38bdf8', 14);
+            });
+
+            sliderGravity.addEventListener('input', (e) => {
+                gravityScale = parseFloat(e.target.value);
+                labelGravity.textContent = gravityScale.toFixed(1) + 'x';
+            });
+
+            sliderBounce.addEventListener('input', (e) => {
+                bounceScale = parseFloat(e.target.value);
+                labelBounce.textContent = bounceScale.toFixed(1) + 'x';
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' || e.key === 'f' || e.key === 'F') {
+                    e.preventDefault();
+                    unlockAudio();
+                    throwSnack();
+                } else if (e.key === 'm' || e.key === 'M') {
+                    unlockAudio();
+                    spawnSingleMonster();
+                } else if (e.key === 'h' || e.key === 'H') {
+                    unlockAudio();
+                    btnHorde.click();
+                } else if (e.key === 'r' || e.key === 'R') {
+                    unlockAudio();
+                    btnReset.click();
+                }
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+
+            // ==========================================
+            // 10. INITIALIZE & START MAIN LOOP
+            // ==========================================
+            resizeCanvas();
+            buildPlaygroundEnvironment();
+
+            const initialMonkeyX = WORLD_W / 2;
+            const initialMonkeyY = WORLD_H - GROUND_HEIGHT - 260;
+            initMonkey(initialMonkeyX, initialMonkeyY);
+
+            camera.x = clampFinite(initialMonkeyX - viewW * 0.5, 0, Math.max(0, WORLD_W - viewW), 0);
+            camera.y = clampFinite(initialMonkeyY - viewH * 0.52, 0, Math.max(0, WORLD_H - viewH), 0);
+
+            spawnBananas(16);
+            spawnMapPowerups(4);
+
+            function loop(now) {
+                try {
+                    updatePhysics(now || performance.now());
+                    drawScene(now || performance.now());
+                } catch (err) {
+                    console.error('Frame error recovered:', err);
+                }
+                requestAnimationFrame(loop);
+            }
+
+            requestAnimationFrame(loop);
+        });
+    </script>
+</body>
+</html>
